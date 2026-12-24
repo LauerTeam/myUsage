@@ -13,7 +13,7 @@ jobs:
   release:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: App bauen
         run: |
@@ -40,7 +40,7 @@ jobs:
 
       - name: Build als Artefakt ablegen (manueller Lauf)
         if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: T3-Usage-${{ env.VERSION }}
           path: ${{ runner.temp }}/out/T3-Usage-*.zip
