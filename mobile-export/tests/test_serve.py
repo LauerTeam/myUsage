@@ -6,13 +6,19 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import serve_usage  # noqa: E402
+
 SERVE = ROOT / "serve_usage.py"
 
 
@@ -93,6 +99,33 @@ class ServeTests(unittest.TestCase):
 
 
 class ServeBindTests(unittest.TestCase):
+    def test_starts_without_reverse_dns(self):
+        missing = Path(tempfile.gettempdir()) / "myusage-missing-usage.json"
+        if missing.exists():
+            missing.unlink()
+        serve_usage.UsageHandler.usage_file = missing
+
+        def slow_fqdn(name=""):
+            time.sleep(10)
+            return name or "localhost"
+
+        started = time.time()
+        with patch("socket.getfqdn", side_effect=slow_fqdn):
+            server = serve_usage.LocalThreadingHTTPServer(("127.0.0.1", 0), serve_usage.UsageHandler)
+        elapsed = time.time() - started
+        self.assertLess(elapsed, 1.0)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            port = server.server_address[1]
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen("http://127.0.0.1:%d/usage.json" % port, timeout=1)
+            self.assertEqual(ctx.exception.code, 503)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
     def test_refuses_non_localhost(self):
         rc = subprocess.call(
             [sys.executable, str(SERVE), "--host", "0.0.0.0", "--port", "17831"],

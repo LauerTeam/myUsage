@@ -10,6 +10,7 @@ import argparse
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from typing import List, Optional
 from urllib.parse import unquote, urlparse
 
@@ -18,6 +19,21 @@ DEFAULT_FILE = DEFAULT_OUT_DIR / "usage.json"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 17831
 ALLOWED_PATH = "/usage.json"
+
+
+class LocalThreadingHTTPServer(ThreadingHTTPServer):
+    """Bindet ohne socket.getfqdn().
+
+    HTTPServer.server_bind macht zwischen bind() und listen() einen Reverse-Lookup.
+    Auf manchen macOS-CI-Runnern hängt der Lookup für 127.0.0.1 etwa 35 Sekunden;
+    in der Zeit ist der Port gebunden, aber noch nicht erreichbar.
+    """
+
+    def server_bind(self) -> None:
+        TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = host
+        self.server_port = port
 
 
 class UsageHandler(BaseHTTPRequestHandler):
@@ -92,7 +108,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         sys.stderr.write("Nur localhost ist erlaubt.\n")
         return 2
     UsageHandler.usage_file = args.file
-    server = ThreadingHTTPServer((args.host, args.port), UsageHandler)
+    server = LocalThreadingHTTPServer((args.host, args.port), UsageHandler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
