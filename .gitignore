@@ -1,3 +1,5 @@
 .DS_Store
 *.app/
 *.png
+!icon/AppIcon-1024.png
+icon/AppIcon.iconset/

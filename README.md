@@ -29,13 +29,15 @@ Das ist kein offizielles Format von T3 Code. Ändert T3 die Cache-Dateien, muss 
 
 ## Was angezeigt wird
 
-- **Menüleiste:** Tacho-Symbol und eine Prozentzahl, wahlweise der höchste Wert aller Anbieter oder der eines festgelegten Anbieters
-- **Fenster:** je Anbieter ein Balken pro Zeitfenster (5 Std / Woche / Monat)
-  - Ein Strich im Balken zeigt, wo man bei gleichmäßigem Verbrauch stehen müsste. Daneben steht *Unter Plan / Im Plan / Über Plan*.
-  - Eine Warnung *Leer ca. …* erscheint, wenn das Kontingent beim aktuellen Tempo vor dem Reset aufgebraucht wäre.
-  - Zeit bis zum Reset, Reset-Guthaben, Alter der Daten
-- Anbieter, deren Daten älter als 6 Std sind, werden ausgeblendet (lassen sich einblenden).
-- „Bei Anmeldung starten“ ist über das Zahnrad einstellbar.
+<img src="icon/AppIcon-1024.png" width="96" align="right" alt="App-Icon">
+
+- **Menüleiste:** Jedes Kontingent (z. B. *Claude 5H*, *Codex 7D*, *Grok OM*) lässt sich einzeln einschalten und bekommt ein eigenes Symbol, 0 bis beliebig viele. Bei 0 erscheint nur das App-Symbol. Mit ⌘ gedrückt lassen sich die Symbole verschieben.
+  - 5 Stile: Batterie, Balken, Prozent, Ring, Punkt; farbig oder einfarbig, mit oder ohne Beschriftung
+  - Die Tempo-Markierung zeigt, wo man bei gleichmäßigem Verbrauch stehen müsste. Ihre Farbe zeigt das Tempo (grün → türkis → gelb → orange → rot → lila).
+- **Popover:** Der angeklickte Anbieter steht oben (umschaltbar), alle weiteren darunter. Pro Kontingent gibt es eine Karte mit Balken, Tempo-Markierung, Zeit bis zum Reset und dem Abstand zum Tempo („2h 10m vor dem Tempo“).
+- **Einstellungen:** im Popover über das Zahnrad: Kontingente für die Menüleiste, Stil, Farben, veraltete Anbieter, „Bei Anmeldung starten“
+
+Gestaltung, Farben und Tempo-Logik sind 1:1 übernommen von [Claude Usage Tracker](https://github.com/hamed-elfayome/Claude-Usage-Tracker) (claudetracker.com) von Hamed Elfayome und Mitwirkenden, MIT-Lizenz. Danke!
 
 ## Installieren
 
@@ -67,4 +69,6 @@ Das Skript erzeugt `~/Applications/T3 Usage.app` (arm64, ab macOS 14, ad-hoc sig
 
 Hinweis: Mit dem `swiftc` der Command Line Tools fehlen die SwiftUI-Makro-Plugins. Deshalb gibt es kein `@State`/`@Observable`, stattdessen `ObservableObject` bzw. `@AppStorage`.
 
-Zum Testen rendert `T3Usage --snapshot datei.png` das Fenster als Bild.
+Zum Testen rendert `T3Usage --snapshot <ordner>` Popover, Einstellungen und alle Menüleisten-Stile als PNG.
+
+Das App-Icon erzeugt `icon/make-icon.swift` (Ergebnis `icon/AppIcon.icns` ist eingecheckt).
