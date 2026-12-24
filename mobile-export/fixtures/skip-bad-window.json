@@ -1,0 +1,22 @@
+{
+  "enabled": true,
+  "displayName": "Google - Antigravity (Free)",
+  "usageLimits": {
+    "checkedAt": "2026-12-24T08:30:00.000Z",
+    "windows": [
+      {
+        "id": "broken",
+        "kind": "weekly",
+        "label": "Weekly"
+      },
+      {
+        "id": "gemini-weekly",
+        "kind": "weekly",
+        "label": "Weekly",
+        "usedPercent": 11,
+        "windowDurationMins": 10080,
+        "resetsAt": "2026-12-30T08:30:00.000Z"
+      }
+    ]
+  }
+}

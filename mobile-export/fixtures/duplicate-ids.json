@@ -1,0 +1,25 @@
+{
+  "enabled": true,
+  "displayName": "Anthropic (API)",
+  "usageLimits": {
+    "checkedAt": "2026-12-24T09:00:00.000Z",
+    "windows": [
+      {
+        "id": "five_hour",
+        "kind": "session",
+        "label": "Session",
+        "usedPercent": 1,
+        "windowDurationMins": 300,
+        "resetsAt": "2026-12-24T14:00:00.000Z"
+      },
+      {
+        "id": "five_hour",
+        "kind": "session",
+        "label": "Session",
+        "usedPercent": 2,
+        "windowDurationMins": 300,
+        "resetsAt": "2026-12-24T14:00:00.000Z"
+      }
+    ]
+  }
+}

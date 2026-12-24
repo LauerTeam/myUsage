@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "displayName": "Totally Unknown Vendor",
+  "usageLimits": {
+    "checkedAt": "2026-12-24T10:00:00.000Z",
+    "windows": [
+      {
+        "id": "weekly",
+        "kind": "weekly",
+        "label": "Weekly",
+        "usedPercent": 4,
+        "windowDurationMins": 10080,
+        "resetsAt": "2026-12-31T00:00:00.000Z"
+      }
+    ]
+  }
+}

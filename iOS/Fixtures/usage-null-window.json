@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "generatedAt": 1766577600,
+  "quotas": [
+    {
+      "id": "claude/5h",
+      "provider": "Claude",
+      "label": "5H",
+      "usedPercent": 12.5,
+      "windowMinutes": 300,
+      "resetsAt": 1766581200,
+      "checkedAt": 1766577540
+    },
+    {
+      "id": "grok/unknown",
+      "provider": "Grok",
+      "label": "OM",
+      "usedPercent": 8,
+      "windowMinutes": null,
+      "resetsAt": 1766584800,
+      "checkedAt": 1766577500
+    },
+    {
+      "id": "codex/missing-window",
+      "provider": "Codex",
+      "label": "7D",
+      "usedPercent": 41,
+      "resetsAt": null,
+      "checkedAt": 1766577500
+    }
+  ]
+}

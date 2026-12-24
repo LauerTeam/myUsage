@@ -1,0 +1,17 @@
+{
+  "enabled": false,
+  "displayName": "OpenCode",
+  "usageLimits": {
+    "checkedAt": "2026-12-24T12:00:00.000Z",
+    "windows": [
+      {
+        "id": "session",
+        "kind": "session",
+        "label": "Session",
+        "usedPercent": 50,
+        "windowDurationMins": 300,
+        "resetsAt": "2026-12-24T18:00:00.000Z"
+      }
+    ]
+  }
+}

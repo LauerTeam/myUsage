@@ -1,0 +1,26 @@
+{
+  "displayName": "OpenAI (Abo)",
+  "usageLimits": {
+    "checkedAt": "2026-12-24T12:00:00+00:00",
+    "windows": [
+      {
+        "id": "primary",
+        "kind": "session",
+        "label": "Session",
+        "usedPercent": 0,
+        "windowDurationMins": 300,
+        "resetsAt": "2026-12-24T17:00:00.000Z"
+      },
+      {
+        "kind": "weekly",
+        "label": "Weekly",
+        "usedPercent": 24,
+        "windowDurationMins": 10080
+      }
+    ],
+    "resetCredits": {
+      "availableCount": 1,
+      "nextExpiresAt": "2026-12-30T00:00:00.000Z"
+    }
+  }
+}

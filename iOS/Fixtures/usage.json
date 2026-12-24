@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "generatedAt": 1766577600,
+  "quotas": [
+    {
+      "id": "claude/5h",
+      "provider": "Claude",
+      "label": "5H",
+      "usedPercent": 12.5,
+      "windowMinutes": 300,
+      "resetsAt": 1766581200,
+      "checkedAt": 1766577540
+    },
+    {
+      "id": "codex/7d",
+      "provider": "Codex",
+      "label": "7D",
+      "usedPercent": 41,
+      "windowMinutes": 10080,
+      "resetsAt": null,
+      "checkedAt": 1766577500
+    }
+  ]
+}

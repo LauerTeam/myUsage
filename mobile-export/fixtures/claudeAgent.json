@@ -1,0 +1,32 @@
+{
+  "enabled": true,
+  "displayName": "JJL ./. Anthropic (Abo)",
+  "auth": {
+    "email": "secret-user@example.com",
+    "label": "Claude Max Subscription",
+    "status": "ok",
+    "type": "oauth",
+    "accessToken": "tok_should_never_export"
+  },
+  "usageLimits": {
+    "checkedAt": "2026-12-24T10:59:06.505Z",
+    "windows": [
+      {
+        "id": "five_hour",
+        "kind": "session",
+        "label": "Session",
+        "usedPercent": 12.5,
+        "windowDurationMins": 300,
+        "resetsAt": "2026-12-24T15:00:00.000Z"
+      },
+      {
+        "id": "seven_day",
+        "kind": "weekly",
+        "label": "Weekly",
+        "usedPercent": 9,
+        "windowDurationMins": 10080,
+        "resetsAt": "2026-12-31T00:00:00Z"
+      }
+    ]
+  }
+}

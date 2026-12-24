@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "displayName": "Anthropic (Abo)",
+  "usageLimits": {
+    "checkedAt": "2026-12-24T10:00:00.000Z",
+    "windows": [
+      {
+        "id": "five_hour",
+        "kind": "session",
+        "label": "Session",
+        "usedPercent": 8,
+        "resetsAt": "2026-12-24T15:00:00.000Z"
+      }
+    ]
+  }
+}

@@ -1,0 +1,183 @@
+name: iOS Check
+
+# Prüft Export, Vertrag und die iPhone-App inklusive WidgetKit-Extension ohne Signatur.
+on:
+  push:
+    paths:
+      - "iOS/**"
+      - "mobile-export/**"
+      - ".github/scripts/**"
+      - ".github/workflows/ios-check.yml"
+  pull_request:
+    paths:
+      - "iOS/**"
+      - "mobile-export/**"
+      - ".github/scripts/**"
+      - ".github/workflows/ios-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Xcode auswählen
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode.app
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+
+      - name: Python-Tests für den Mac-Export
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s mobile-export/tests -p 'test_*.py' -v
+
+      - name: Vertragstest Export nach Swift Shared
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/usage_contract_test.py
+
+      - name: XcodeGen installieren
+        run: |
+          set -euo pipefail
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          export HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Xcode-Projekt erzeugen
+        run: |
+          set -euo pipefail
+          if [[ ! -f iOS/project.yml ]]; then
+            echo "iOS/project.yml fehlt" >&2
+            exit 1
+          fi
+          xcodegen generate --spec iOS/project.yml --project iOS
+
+      - name: App-Scheme ermitteln
+        id: scheme
+        run: |
+          set -euo pipefail
+          ruby <<'RUBY'
+          require "json"
+          require "open3"
+          require "yaml"
+
+          SAFE_NAME = /\A[A-Za-z0-9][A-Za-z0-9._-]*\z/
+
+          def safe_name?(value)
+            value.is_a?(String) && value.match?(SAFE_NAME)
+          end
+
+          spec_path = "iOS/project.yml"
+          spec = if YAML.respond_to?(:safe_load_file)
+            YAML.safe_load_file(spec_path)
+          else
+            YAML.safe_load(File.read(spec_path))
+          end
+          abort "iOS/project.yml ist ungültig" unless spec.is_a?(Hash)
+
+          project_name = spec["name"].to_s
+          abort "Unsicherer oder fehlender Projektname in iOS/project.yml" unless safe_name?(project_name)
+          project = "iOS/#{project_name}.xcodeproj"
+          abort "Erzeugtes Projekt fehlt: #{project}" unless File.directory?(project)
+
+          targets = spec["targets"].is_a?(Hash) ? spec["targets"] : {}
+          app_targets = targets.each_with_object([]) do |(name, cfg), acc|
+            next unless cfg.is_a?(Hash)
+            type = cfg["type"].to_s
+            acc << name.to_s if type == "application" || type.start_with?("application.")
+          end
+          abort "Kein Application-Target in iOS/project.yml" if app_targets.empty?
+          app_target = app_targets.first
+          abort "Unsicherer Target-Name: #{app_target}" unless safe_name?(app_target)
+
+          schemes = spec["schemes"].is_a?(Hash) ? spec["schemes"] : {}
+          chosen = nil
+          if schemes.key?(app_target)
+            chosen = app_target
+          else
+            schemes.each do |scheme_name, scheme_cfg|
+              scheme_name = scheme_name.to_s
+              next unless safe_name?(scheme_name)
+              build_targets = []
+              if scheme_cfg.is_a?(Hash) && scheme_cfg["build"].is_a?(Hash)
+                raw_targets = scheme_cfg["build"]["targets"]
+                build_targets = raw_targets.keys.map(&:to_s) if raw_targets.is_a?(Hash)
+              end
+              next unless build_targets.include?(app_target)
+              chosen = scheme_name
+              break
+            end
+          end
+          chosen ||= app_target
+          abort "Unsicherer Scheme-Name: #{chosen}" unless safe_name?(chosen)
+
+          list_out, list_status = Open3.capture2("xcodebuild", "-list", "-json", "-project", project)
+          abort "xcodebuild -list ist fehlgeschlagen:\n#{list_out}" unless list_status.success?
+          listed = Array(JSON.parse(list_out).dig("project", "schemes"))
+          abort "Scheme #{chosen} fehlt im erzeugten Projekt. Vorhanden: #{listed.join(', ')}" unless listed.include?(chosen)
+
+          puts "Projekt: #{project}"
+          puts "Scheme: #{chosen}"
+          File.open(ENV.fetch("GITHUB_OUTPUT"), "a") do |out|
+            out.puts "project=#{project}"
+            out.puts "scheme=#{chosen}"
+          end
+          RUBY
+
+      - name: App und Widget für den iOS-Simulator bauen
+        env:
+          XCODE_PROJECT: ${{ steps.scheme.outputs.project }}
+          XCODE_SCHEME: ${{ steps.scheme.outputs.scheme }}
+        run: |
+          set -euo pipefail
+          DERIVED="$RUNNER_TEMP/DerivedData"
+          xcodebuild \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Debug \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$DERIVED" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+
+          PRODUCTS="$DERIVED/Build/Products"
+          APP_PATH="$(find "$PRODUCTS" -type d -name "*.app" ! -path "*/PlugIns/*" | awk 'NR==1 { print; exit }')"
+          if [[ -z "$APP_PATH" ]]; then
+            echo "Kein App-Bundle unter $PRODUCTS gefunden" >&2
+            find "$PRODUCTS" -maxdepth 3 -print >&2 || true
+            exit 1
+          fi
+
+          APPEX_PATH="$(find "$APP_PATH/PlugIns" -type d -name "*.appex" | awk 'NR==1 { print; exit }')"
+          if [[ -z "$APPEX_PATH" ]]; then
+            echo "Die Widget-Extension ist nicht in $APP_PATH eingebettet" >&2
+            find "$APP_PATH" -maxdepth 3 -print >&2 || true
+            exit 1
+          fi
+
+          if [[ ! -f "$APP_PATH/PrivacyInfo.xcprivacy" ]]; then
+            echo "PrivacyInfo.xcprivacy fehlt in $APP_PATH" >&2
+            find "$APP_PATH" -maxdepth 2 -print >&2 || true
+            exit 1
+          fi
+          if [[ ! -f "$APPEX_PATH/PrivacyInfo.xcprivacy" ]]; then
+            echo "PrivacyInfo.xcprivacy fehlt in $APPEX_PATH" >&2
+            find "$APPEX_PATH" -maxdepth 2 -print >&2 || true
+            exit 1
+          fi
+
+          echo "App: $APP_PATH"
+          echo "Extension: $APPEX_PATH"
+          echo "PrivacyInfo: $APP_PATH/PrivacyInfo.xcprivacy"
+          echo "PrivacyInfo: $APPEX_PATH/PrivacyInfo.xcprivacy"

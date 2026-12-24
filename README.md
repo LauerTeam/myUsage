@@ -74,3 +74,8 @@ Hinweis: Mit dem `swiftc` der Command Line Tools fehlen die SwiftUI-Makro-Plugin
 Zum Testen rendert `T3Usage --snapshot <ordner>` Popover, Einstellungen und alle Menüleisten-Stile als PNG.
 
 Das App-Icon erzeugt `icon/make-icon.swift` (Ergebnis `icon/AppIcon.icns` ist eingecheckt).
+
+## iPhone und Export
+
+- iOS-App und Widget: [iOS/README.md](iOS/README.md)
+- Mac-Export und Tailscale: [mobile-export/README.md](mobile-export/README.md)

@@ -1,0 +1,16 @@
+{
+  "TCP": {
+    "443": {
+      "HTTPS": true
+    }
+  },
+  "Web": {
+    "macmini.tailnet.ts.net:443": {
+      "Handlers": {
+        "/usage.json": {
+          "Proxy": "http://127.0.0.1:9999/other.json"
+        }
+      }
+    }
+  }
+}

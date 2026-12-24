@@ -1,0 +1,10 @@
+.DS_Store
+DerivedData/
+build/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+App/Info.plist
+Widget/Info.plist
+# Root-.gitignore ignoriert *.png; das iOS-App-Icon muss mit.
+!App/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png

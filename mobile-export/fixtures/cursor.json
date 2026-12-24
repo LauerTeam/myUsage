@@ -1,0 +1,37 @@
+{
+  "enabled": true,
+  "displayName": "SpaceXSI - Grok Build (Abo)",
+  "auth": {
+    "email": "hidden@example.com",
+    "label": "Grok Build account"
+  },
+  "usageLimits": {
+    "checkedAt": "2026-12-24T11:00:00.000Z",
+    "windows": [
+      {
+        "id": "apiPercentUsed",
+        "kind": "monthly",
+        "label": "Other Models",
+        "usedPercent": 92.25,
+        "windowDurationMins": 43200,
+        "resetsAt": "2027-01-01T00:00:00.000Z"
+      },
+      {
+        "id": "autoPercentUsed",
+        "kind": "monthly",
+        "label": "Cursor Models",
+        "usedPercent": 10,
+        "windowDurationMins": 43200,
+        "resetsAt": null
+      },
+      {
+        "id": "totalPercentUsed",
+        "kind": "monthly",
+        "label": "Overall",
+        "usedPercent": 40,
+        "windowDurationMins": 43200,
+        "resetsAt": "2027-01-01T00:00:00.000Z"
+      }
+    ]
+  }
+}
