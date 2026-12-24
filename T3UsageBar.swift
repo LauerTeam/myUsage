@@ -292,6 +292,7 @@ final class AppSettings: ObservableObject {
     @Published var showLabel: Bool { didSet { d.set(showLabel, forKey: "showLabel") } }
     @Published var paceColors: Bool { didSet { d.set(paceColors, forKey: "paceColors") } }
     @Published var showStale: Bool { didSet { d.set(showStale, forKey: "showStale") } }
+    @Published var showInDock: Bool { didSet { d.set(showInDock, forKey: "showInDock") } }
 
     init() {
         menuQuotas = d.stringArray(forKey: "menuQuotas") ?? ["claudeAgent/five_hour"]
@@ -300,6 +301,7 @@ final class AppSettings: ObservableObject {
         showLabel = d.object(forKey: "showLabel") as? Bool ?? true
         paceColors = d.object(forKey: "paceColors") as? Bool ?? true
         showStale = d.object(forKey: "showStale") as? Bool ?? false
+        showInDock = d.object(forKey: "showInDock") as? Bool ?? true
     }
 
     func toggle(_ key: String, _ on: Bool) {
@@ -310,7 +312,6 @@ final class AppSettings: ObservableObject {
 
 final class PopoverState: ObservableObject {
     @Published var primaryId: String?
-    @Published var showSettings = false
     @Published var contentHeight: CGFloat = 300
 }
 
@@ -707,6 +708,7 @@ struct PopoverRoot: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var ui: PopoverState
     var snapshot = false
+    var onSettings: () -> Void = {}
 
     var visible: [Provider] { store.providers.filter { settings.showStale || !$0.isStale } }
 
@@ -746,10 +748,7 @@ struct PopoverRoot: View {
                 }
                 .foregroundColor(.secondary)
 
-                if ui.showSettings {
-                    Text("Einstellungen").font(.system(size: 13, weight: .bold))
-                } else {
-                    Menu {
+                Menu {
                         ForEach(visible) { p in Button(p.name) { ui.primaryId = p.id } }
                     } label: {
                         HStack(spacing: 3) {
@@ -760,16 +759,13 @@ struct PopoverRoot: View {
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
-                }
 
                 statusLine
             }
             Spacer()
             HStack(spacing: 2) {
                 HeaderIconButton(icon: "arrow.clockwise", label: "Neu laden") { store.reload() }
-                HeaderIconButton(icon: "gearshape.fill", label: "Einstellungen", fontSize: 12, active: ui.showSettings) {
-                    ui.showSettings.toggle()
-                }
+                HeaderIconButton(icon: "gearshape.fill", label: "Einstellungen (⌘,)", fontSize: 12) { onSettings() }
             }
         }
         .padding(.horizontal, 14)
@@ -791,9 +787,6 @@ struct PopoverRoot: View {
     }
 
     @ViewBuilder var content: some View {
-        if ui.showSettings {
-            SettingsPanel(store: store, settings: settings)
-        } else {
             VStack(alignment: .leading, spacing: 0) {
                 if let p = primary {
                     ProviderDashboard(provider: p, now: store.now)
@@ -821,7 +814,6 @@ struct PopoverRoot: View {
                 }
             }
             .padding(.bottom, 8)
-        }
     }
 
     @ViewBuilder func staleNote(_ p: Provider) -> some View {
@@ -833,30 +825,70 @@ struct PopoverRoot: View {
     }
 }
 
-// MARK: - Einstellungen im Popover
+// MARK: - Einstellungsfenster (⌘,)
 
-struct SettingsPanel: View {
-    @ObservedObject var store: UsageStore
+final class SettingsWindowState: ObservableObject { @Published var tab = "general" }
+
+func sectionTitle(_ s: String) -> some View {
+    Text(s.uppercased()).font(.system(size: 9, weight: .semibold)).foregroundColor(.secondary).padding(.top, 4)
+}
+
+func card<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+    VStack(alignment: .leading, spacing: 8) { c() }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+}
+
+func toggleRow(_ title: String, _ subtitle: String? = nil, _ on: Binding<Bool>) -> some View {
+    HStack {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title).font(.system(size: 12))
+            if let subtitle { Text(subtitle).font(.system(size: 10)).foregroundColor(.secondary) }
+        }
+        Spacer()
+        Toggle("", isOn: on).toggleStyle(.switch).controlSize(.mini).labelsHidden()
+    }
+}
+
+struct GeneralSettingsView: View {
     @ObservedObject var settings: AppSettings
 
-    func sectionTitle(_ s: String) -> some View {
-        Text(s.uppercased()).font(.system(size: 9, weight: .semibold)).foregroundColor(.secondary).padding(.top, 4)
-    }
-
-    func card<C: View>(@ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 6) { c() }
-            .padding(.horizontal, 10).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
-    }
-
-    func toggleRow(_ title: String, _ on: Binding<Bool>) -> some View {
-        HStack {
-            Text(title).font(.system(size: 12))
-            Spacer()
-            Toggle("", isOn: on).toggleStyle(.switch).controlSize(.mini).labelsHidden()
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            sectionTitle("App")
+            card {
+                toggleRow("Im Dock anzeigen", "Ein Klick auf das Dock-Symbol öffnet die Übersicht.", $settings.showInDock)
+                toggleRow("Bei Anmeldung starten", nil, Binding(
+                    get: { SMAppService.mainApp.status == .enabled },
+                    set: { on in
+                        try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+                        settings.objectWillChange.send()
+                    }))
+            }
+            sectionTitle("Daten")
+            card {
+                toggleRow("Veraltete Anbieter zeigen", "Anbieter, deren Daten älter als 6 Stunden sind", $settings.showStale)
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Quelle").font(.system(size: 12))
+                        Text("~/.t3/caches · alle 30 Sekunden neu gelesen").font(.system(size: 10)).foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    Button("Im Finder zeigen") {
+                        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".t3/caches")
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    }
+                    .controlSize(.small)
+                }
+            }
         }
     }
+}
+
+struct MenuBarSettingsView: View {
+    @ObservedObject var store: UsageStore
+    @ObservedObject var settings: AppSettings
 
     var sample: QuotaSample? {
         let key = settings.menuQuotas.first ?? "claudeAgent/five_hour"
@@ -868,9 +900,9 @@ struct SettingsPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            sectionTitle("Menüleiste")
-            Text("Jedes eingeschaltete Kontingent bekommt ein eigenes Symbol. Mit ⌘ gedrückt lassen sie sich verschieben.")
-                .font(.system(size: 9)).foregroundColor(.secondary)
+            sectionTitle("Kontingente")
+            Text("Jedes eingeschaltete Kontingent bekommt ein eigenes Symbol in der Menüleiste. Mit gedrückter ⌘-Taste lassen sie sich verschieben.")
+                .font(.system(size: 10)).foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(store.providers.filter { settings.showStale || !$0.isStale }) { p in
                 card {
@@ -881,7 +913,7 @@ struct SettingsPanel: View {
                     ForEach(p.windows) { w in
                         let key = p.key(w)
                         HStack {
-                            Text("\(windowShort(w))").font(.system(size: 9, weight: .semibold, design: .rounded))
+                            Text(windowShort(w)).font(.system(size: 9, weight: .semibold, design: .rounded))
                                 .foregroundColor(.secondary).frame(width: 26, alignment: .leading)
                             Text(UsageRow(window: w, siblings: p.windows, now: store.now).title).font(.system(size: 12))
                             Spacer()
@@ -920,64 +952,256 @@ struct SettingsPanel: View {
                         .buttonStyle(.plain)
                     }
                 }
-                toggleRow("Beschriftung anzeigen", $settings.showLabel)
-                toggleRow("Farbig (sonst einfarbig)", Binding(get: { !settings.monochrome }, set: { settings.monochrome = !$0 }))
-                toggleRow("Tempo-Farben für Markierung", $settings.paceColors)
-            }
-
-            sectionTitle("Allgemein")
-            card {
-                toggleRow("Veraltete Anbieter zeigen", $settings.showStale)
-                toggleRow("Bei Anmeldung starten", Binding(
-                    get: { SMAppService.mainApp.status == .enabled },
-                    set: { on in
-                        try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
-                        settings.objectWillChange.send()
-                    }))
-            }
-
-            HStack {
-                Button("T3 Code öffnen") { openT3() }
-                Spacer()
-                Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev")")
-                    .font(.system(size: 9)).foregroundColor(.secondary)
-                Spacer()
-                Button("Beenden") { NSApp.terminate(nil) }
-            }
-            .font(.system(size: 11))
-            .controlSize(.small)
-            .padding(.top, 4)
-        }
-        .padding(.horizontal, 14)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-    }
-
-    func openT3() {
-        for name in ["T3 Code (Beta)", "T3 Code"] {
-            for base in ["/Applications", NSHomeDirectory() + "/Applications"] {
-                let url = URL(fileURLWithPath: "\(base)/\(name).app")
-                if FileManager.default.fileExists(atPath: url.path) {
-                    NSWorkspace.shared.openApplication(at: url, configuration: .init()); return
-                }
+                toggleRow("Beschriftung anzeigen", "z. B. „Claude 5H“", $settings.showLabel)
+                toggleRow("Farbig", "sonst einfarbig wie die Systemsymbole",
+                          Binding(get: { !settings.monochrome }, set: { settings.monochrome = !$0 }))
+                toggleRow("Tempo-Farben für die Markierung", "grün → türkis → gelb → orange → rot → lila", $settings.paceColors)
             }
         }
     }
 }
 
-// MARK: - App (AppKit-Statusleiste + Popover)
+struct AboutView: View {
+    @ObservedObject var updater: Updater
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(nsImage: NSApp.applicationIconImage ?? NSImage())
+                .resizable().frame(width: 88, height: 88)
+            Text("T3 Usage").font(.system(size: 20, weight: .bold))
+            Text("Version \(updater.current)").font(.system(size: 11)).foregroundColor(.secondary)
+            Text("Die Nutzungslimits aus T3 Code in der Menüleiste.")
+                .font(.system(size: 11)).foregroundColor(.secondary)
+                .padding(.bottom, 6)
+
+            VStack(alignment: .leading, spacing: 6) {
+                sectionTitle("Credits")
+                card {
+                    HStack {
+                        Text("Entwickelt von").font(.system(size: 12)).foregroundColor(.secondary)
+                        Text("JJL").font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                        Link(destination: URL(string: "https://github.com/LauerTeam/myUsage")!) {
+                            Label("GitHub", systemImage: "arrow.up.right.square").font(.system(size: 12))
+                        }
+                    }
+                    HStack(spacing: 4) {
+                        Text("Design nach").font(.system(size: 10)).foregroundColor(.secondary)
+                        Link("Claude Usage Tracker", destination: URL(string: "https://github.com/hamed-elfayome/Claude-Usage-Tracker")!)
+                            .font(.system(size: 10))
+                        Text("(MIT-Lizenz)").font(.system(size: 10)).foregroundColor(.secondary)
+                    }
+                }
+                sectionTitle("Updates")
+                card { UpdateRow(updater: updater) }
+            }
+        }
+    }
+}
+
+struct UpdateRow: View {
+    @ObservedObject var updater: Updater
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(updater.title).font(.system(size: 12))
+                if let d = updater.detail {
+                    Text(d).font(.system(size: 10)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer()
+            switch updater.state {
+            case .checking, .installing:
+                ProgressView().controlSize(.small)
+            case .available(let v):
+                Button("Installieren") { updater.install(v) }.controlSize(.small)
+            case .noGH, .failed:
+                Button("Release-Seite") { NSWorkspace.shared.open(Updater.releasesURL) }.controlSize(.small)
+            case .idle, .upToDate:
+                Button("Nach Updates suchen") { updater.check() }.controlSize(.small)
+            }
+        }
+    }
+}
+
+struct SettingsWindowView: View {
+    @ObservedObject var store: UsageStore
+    @ObservedObject var settings: AppSettings
+    @ObservedObject var updater: Updater
+    @ObservedObject var state: SettingsWindowState
+
+    var body: some View {
+        TabView(selection: $state.tab) {
+            ScrollView { GeneralSettingsView(settings: settings).padding(16) }
+                .tabItem { Label("Allgemein", systemImage: "gearshape") }.tag("general")
+            ScrollView { MenuBarSettingsView(store: store, settings: settings).padding(16) }
+                .tabItem { Label("Menüleiste", systemImage: "menubar.rectangle") }.tag("menubar")
+            ScrollView { AboutView(updater: updater).padding(16) }
+                .tabItem { Label("Über", systemImage: "info.circle") }.tag("about")
+        }
+        .frame(width: 440, height: 580)
+    }
+}
+
+// MARK: - Updates über GitHub Releases (privates Repo → angemeldete gh-CLI)
+
+final class Updater: ObservableObject {
+    enum State: Equatable { case idle, checking, upToDate, available(String), installing, failed(String), noGH }
+    @Published var state: State = .idle
+
+    static let repo = "LauerTeam/myUsage"
+    static let releasesURL = URL(string: "https://github.com/LauerTeam/myUsage/releases/latest")!
+
+    var current: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev" }
+
+    var title: String {
+        switch state {
+        case .idle: return "Installiert: Version \(current)"
+        case .checking: return "Suche nach Updates …"
+        case .upToDate: return "T3 Usage ist aktuell (\(current))"
+        case .available(let v): return "Version \(v) ist verfügbar"
+        case .installing: return "Update wird installiert …"
+        case .failed(let m): return "Fehler: \(m)"
+        case .noGH: return "GitHub-CLI (gh) nicht gefunden"
+        }
+    }
+
+    var detail: String? {
+        switch state {
+        case .available: return "Lädt das Release über gh, ersetzt die App und startet sie neu."
+        case .noGH: return "Das Repo ist privat. Automatische Updates brauchen die angemeldete gh-CLI, sonst die Release-Seite im Browser."
+        case .failed: return "Du kannst das Update auch über die Release-Seite laden."
+        default: return nil
+        }
+    }
+
+    static func ghPath() -> String? {
+        let home = NSHomeDirectory()
+        return ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "\(home)/.local/bin/gh", "\(home)/bin/gh", "/usr/bin/gh"]
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    @discardableResult
+    static func run(_ exe: String, _ args: [String]) -> (Int32, String) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: exe)
+        p.arguments = args
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:\(NSHomeDirectory())/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        p.environment = env
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        do { try p.run() } catch { return (-1, error.localizedDescription) }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return (p.terminationStatus, String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+    }
+
+    static func isNewer(_ a: String, than b: String) -> Bool {
+        let pa = a.split(separator: ".").map { Int($0) ?? 0 }, pb = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(pa.count, pb.count) {
+            let x = i < pa.count ? pa[i] : 0, y = i < pb.count ? pb[i] : 0
+            if x != y { return x > y }
+        }
+        return false
+    }
+
+    private func set(_ s: State) { DispatchQueue.main.async { self.state = s } }
+
+    func check() {
+        state = .checking
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let gh = Self.ghPath() else { return self.set(.noGH) }
+            let (code, out) = Self.run(gh, ["api", "repos/\(Self.repo)/releases/latest", "--jq", ".tag_name"])
+            guard code == 0, out.hasPrefix("v") else {
+                return self.set(.failed(out.split(separator: "\n").first.map(String.init) ?? "gh-Fehler"))
+            }
+            let v = String(out.dropFirst())
+            self.set(Self.isNewer(v, than: self.current) ? .available(v) : .upToDate)
+        }
+    }
+
+    func install(_ v: String) {
+        state = .installing
+        DispatchQueue.global(qos: .userInitiated).async {
+            do { try self.performInstall(v) } catch { self.set(.failed(error.localizedDescription)) }
+        }
+    }
+
+    struct Failure: LocalizedError {
+        let errorDescription: String?
+        init(_ s: String) { errorDescription = s }
+    }
+
+    func performInstall(_ v: String, relaunch: Bool = true) throws {
+        guard let gh = Self.ghPath() else { throw Failure("gh nicht gefunden") }
+        let fm = FileManager.default
+        let tmp = fm.temporaryDirectory.appendingPathComponent("t3usage-update-\(UUID().uuidString)")
+        try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: tmp) }
+
+        let (c1, o1) = Self.run(gh, ["release", "download", "v\(v)", "--repo", Self.repo, "--pattern", "*.zip", "--dir", tmp.path])
+        guard c1 == 0 else { throw Failure("Download fehlgeschlagen: \(o1)") }
+        guard let zip = try fm.contentsOfDirectory(atPath: tmp.path).first(where: { $0.hasSuffix(".zip") }) else {
+            throw Failure("ZIP fehlt im Release")
+        }
+        let unpacked = tmp.appendingPathComponent("x")
+        let (c2, o2) = Self.run("/usr/bin/ditto", ["-x", "-k", tmp.appendingPathComponent(zip).path, unpacked.path])
+        guard c2 == 0 else { throw Failure("Entpacken fehlgeschlagen: \(o2)") }
+        let newContents = unpacked.appendingPathComponent("T3 Usage.app/Contents")
+        guard fm.fileExists(atPath: newContents.appendingPathComponent("MacOS/T3Usage").path) else {
+            throw Failure("App im ZIP nicht gefunden")
+        }
+
+        // Inhalt des laufenden Bundles austauschen (geht ohne Adminrechte, solange das Bundle dem Benutzer gehört)
+        let bundle = URL(fileURLWithPath: Bundle.main.bundlePath)
+        guard fm.isWritableFile(atPath: bundle.path) else { throw Failure("Keine Schreibrechte für \(bundle.path)") }
+        let cur = bundle.appendingPathComponent("Contents")
+        let staged = bundle.appendingPathComponent("Contents.new")
+        let old = bundle.appendingPathComponent("Contents.old")
+        try? fm.removeItem(at: staged)
+        try? fm.removeItem(at: old)
+        let (c3, o3) = Self.run("/usr/bin/ditto", [newContents.path, staged.path])
+        guard c3 == 0 else { throw Failure("Kopieren fehlgeschlagen: \(o3)") }
+        try fm.moveItem(at: cur, to: old)
+        do { try fm.moveItem(at: staged, to: cur) } catch { try? fm.moveItem(at: old, to: cur); throw error }
+        try? fm.removeItem(at: old)
+        Self.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", bundle.path])
+
+        guard relaunch else { return }
+        // Neu starten, sobald diese Instanz beendet ist
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 1.5; /usr/bin/open \"$0\"", bundle.path]
+        try p.run()
+        DispatchQueue.main.async { NSApp.terminate(nil) }
+    }
+}
+
+// MARK: - App (Statusleiste, Popover, Dock, Fenster, Menü)
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let store = UsageStore()
     let settings = AppSettings()
     let ui = PopoverState()
+    let dashUI = PopoverState()
+    let updater = Updater()
+    let settingsState = SettingsWindowState()
     let popover = NSPopover()
     var items: [String: NSStatusItem] = [:]
     var shownKey: String?
+    var dashboardWindow: NSWindow?
+    var settingsWindow: NSWindow?
     var cancellables = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let host = NSHostingController(rootView: PopoverRoot(store: store, settings: settings, ui: ui))
+        NSApp.mainMenu = buildMenu()
+        applyDockPolicy(settings.showInDock)
+
+        let host = NSHostingController(rootView: PopoverRoot(store: store, settings: settings, ui: ui,
+                                                             onSettings: { [weak self] in self?.openSettings() }))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         popover.behavior = .transient
@@ -986,8 +1210,136 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for pub in [store.objectWillChange.eraseToAnyPublisher(), settings.objectWillChange.eraseToAnyPublisher()] {
             pub.receive(on: RunLoop.main).sink { [weak self] _ in self?.refreshItems() }.store(in: &cancellables)
         }
+        settings.$showInDock.dropFirst().receive(on: RunLoop.main)
+            .sink { [weak self] on in self?.applyDockPolicy(on) }.store(in: &cancellables)
         refreshItems()
+
+        if ProcessInfo.processInfo.environment["T3USAGE_DEBUG"] == "settings" { openSettings(tab: "about") }
+
+        // Beim allerersten Start die Übersicht zeigen, damit man die App auch findet
+        if !UserDefaults.standard.bool(forKey: "launchedBefore") {
+            UserDefaults.standard.set(true, forKey: "launchedBefore")
+            showDashboard()
+        }
     }
+
+    /// Doppelklick auf die App oder Klick aufs Dock-Symbol, während sie läuft
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showDashboard()
+        return false
+    }
+
+    func applyDockPolicy(_ on: Bool) {
+        NSApp.setActivationPolicy(on ? .regular : .accessory)
+        if !on { DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) } }
+    }
+
+    // MARK: Menü
+
+    @discardableResult
+    func add(_ menu: NSMenu, _ title: String, _ action: Selector, _ key: String = "", target: AnyObject? = nil) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = target
+        menu.addItem(item)
+        return item
+    }
+
+    func buildMenu() -> NSMenu {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        main.addItem(appItem)
+        let app = NSMenu(title: "T3 Usage")
+        add(app, "Über T3 Usage", #selector(showAbout), target: self)
+        app.addItem(.separator())
+        add(app, "Einstellungen …", #selector(showSettingsAction), ",", target: self)
+        add(app, "Nach Updates suchen …", #selector(checkForUpdates), target: self)
+        app.addItem(.separator())
+        add(app, "Übersicht öffnen", #selector(showDashboardAction), "0", target: self)
+        app.addItem(.separator())
+        add(app, "T3 Usage ausblenden", #selector(NSApplication.hide(_:)), "h")
+        add(app, "T3 Usage beenden", #selector(NSApplication.terminate(_:)), "q")
+        appItem.submenu = app
+
+        let winItem = NSMenuItem()
+        main.addItem(winItem)
+        let win = NSMenu(title: "Fenster")
+        add(win, "Schließen", #selector(NSWindow.performClose(_:)), "w")
+        add(win, "Im Dock ablegen", #selector(NSWindow.performMiniaturize(_:)), "m")
+        winItem.submenu = win
+        NSApp.windowsMenu = win
+        return main
+    }
+
+    @objc func showAbout() { openSettings(tab: "about") }
+    @objc func showSettingsAction() { openSettings() }
+    @objc func showDashboardAction() { showDashboard() }
+    @objc func checkForUpdates() { openSettings(tab: "about"); updater.check() }
+
+    // MARK: Fenster
+
+    func showDashboard() {
+        if dashboardWindow == nil {
+            let host = NSHostingController(rootView: PopoverRoot(store: store, settings: settings, ui: dashUI,
+                                                                 onSettings: { [weak self] in self?.openSettings() }))
+            // Fenster: Größe über Auto Layout aus dem SwiftUI-Inhalt (Standard-sizingOptions)
+            let w = NSWindow(contentViewController: host)
+            w.title = "T3 Usage"
+            w.styleMask = [.titled, .closable, .miniaturizable]
+            w.isReleasedWhenClosed = false
+            dashboardWindow = w
+            fit(w)
+            w.center()
+            w.setFrameAutosaveName("T3UsageDashboard")
+            // Höhe mitführen, wenn sich der Inhalt ändert (z. B. Anbieter kommen dazu)
+            dashUI.$contentHeight.removeDuplicates().receive(on: RunLoop.main)
+                .sink { [weak self] _ in DispatchQueue.main.async { if let w = self?.dashboardWindow { self?.fit(w) } } }
+                .store(in: &cancellables)
+        }
+        popover.performClose(nil)
+        store.reload()
+        NSApp.activate(ignoringOtherApps: true)
+        if let w = dashboardWindow { fit(w) }
+        dashboardWindow?.makeKeyAndOrderFront(nil)
+        if ProcessInfo.processInfo.environment["T3USAGE_DEBUG"] != nil, let w = dashboardWindow {
+            FileHandle.standardError.write("dashboard frame=\(w.frame)\n".data(using: .utf8)!)
+        }
+    }
+
+    /// Fenstergröße auf den SwiftUI-Inhalt setzen, obere Kante bleibt stehen.
+    func fit(_ w: NSWindow) {
+        guard let v = w.contentView else { return }
+        v.layoutSubtreeIfNeeded()
+        let size = v.fittingSize
+        guard size.width > 10, size.height > 10 else { return }
+        let top = w.frame.maxY
+        w.setContentSize(size)
+        var f = w.frame
+        f.origin.y = top - f.height
+        w.setFrame(f, display: true)
+    }
+
+    func openSettings(tab: String? = nil) {
+        if let tab { settingsState.tab = tab }
+        if settingsWindow == nil {
+            let host = NSHostingController(rootView: SettingsWindowView(store: store, settings: settings,
+                                                                        updater: updater, state: settingsState))
+            let w = NSWindow(contentViewController: host)
+            w.title = "Einstellungen"
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            w.setContentSize(NSSize(width: 440, height: 580))
+            w.center()
+            settingsWindow = w
+        }
+        popover.performClose(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        if ProcessInfo.processInfo.environment["T3USAGE_DEBUG"] != nil, let w = settingsWindow {
+            FileHandle.standardError.write("settings frame=\(w.frame)\n".data(using: .utf8)!)
+        }
+    }
+
+    // MARK: Statusleiste
 
     func refreshItems() {
         var keys = settings.menuQuotas.filter { store.lookup($0) != nil }
@@ -1027,7 +1379,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         shownKey = key
         ui.primaryId = key == "_logo" ? nil : key.split(separator: "/").first.map(String.init)
-        ui.showSettings = false
         store.reload()
         popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
         NSApp.activate(ignoringOtherApps: true)
@@ -1040,6 +1391,18 @@ enum T3UsageMain {
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             Snapshot.run(dir: args[i + 1]); return
+        }
+        // Update ohne Oberfläche: T3Usage --update
+        if args.contains("--update") {
+            let u = Updater()
+            guard let gh = Updater.ghPath() else { print("gh nicht gefunden"); exit(1) }
+            let (code, out) = Updater.run(gh, ["api", "repos/\(Updater.repo)/releases/latest", "--jq", ".tag_name"])
+            guard code == 0, out.hasPrefix("v") else { print("Fehler: \(out)"); exit(1) }
+            let latest = String(out.dropFirst())
+            guard Updater.isNewer(latest, than: u.current) else { print("Aktuell (\(u.current))"); exit(0) }
+            do { try u.performInstall(latest, relaunch: false); print("Aktualisiert: \(u.current) → \(latest)") }
+            catch { print("Fehler: \(error.localizedDescription)"); exit(1) }
+            exit(0)
         }
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -1068,8 +1431,11 @@ enum Snapshot {
         let store = UsageStore(), settings = AppSettings()
         settings.showStale = false
         save(PopoverRoot(store: store, settings: settings, ui: PopoverState(), snapshot: true), dir + "/popover.png")
-        let ui = PopoverState(); ui.showSettings = true
-        save(PopoverRoot(store: store, settings: settings, ui: ui, snapshot: true), dir + "/settings.png")
+
+        let bg = Color(white: 0.14)
+        save(GeneralSettingsView(settings: settings).padding(16).frame(width: 440).background(bg), dir + "/settings-general.png")
+        save(MenuBarSettingsView(store: store, settings: settings).padding(16).frame(width: 440).background(bg), dir + "/settings-menubar.png")
+        save(AboutView(updater: Updater()).padding(16).frame(width: 440).background(bg), dir + "/settings-about.png")
 
         let samples = store.providers.filter { !$0.isStale }.flatMap { p in p.windows.map { QuotaSample(provider: p, window: $0) } }
         let bar = VStack(alignment: .leading, spacing: 10) {

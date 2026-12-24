@@ -35,7 +35,9 @@ Das ist kein offizielles Format von T3 Code. Ändert T3 die Cache-Dateien, muss 
   - 5 Stile: Batterie, Balken, Prozent, Ring, Punkt; farbig oder einfarbig, mit oder ohne Beschriftung
   - Die Tempo-Markierung zeigt, wo man bei gleichmäßigem Verbrauch stehen müsste. Ihre Farbe zeigt das Tempo (grün → türkis → gelb → orange → rot → lila).
 - **Popover:** Der angeklickte Anbieter steht oben (umschaltbar), alle weiteren darunter. Pro Kontingent gibt es eine Karte mit Balken, Tempo-Markierung, Zeit bis zum Reset und dem Abstand zum Tempo („2h 10m vor dem Tempo“).
-- **Einstellungen:** im Popover über das Zahnrad: Kontingente für die Menüleiste, Stil, Farben, veraltete Anbieter, „Bei Anmeldung starten“
+- **Dock:** Die App erscheint im Dock (abschaltbar). Ein Klick aufs Dock-Symbol oder ein erneuter Doppelklick auf die App öffnet die Übersicht als Fenster. Das hilft auch, wenn die Menüleisten-Symbole hinter der Notch verschwinden.
+- **Einstellungen (⌘,):** eigenes Fenster mit den Bereichen *Allgemein* (Dock, Anmeldung, Datenquelle), *Menüleiste* (Kontingente, Stil, Farben) und *Über* (Credits, GitHub, Updates)
+- **Updates:** *Über → Nach Updates suchen* bzw. Menü *T3 Usage → Nach Updates suchen …*. Weil das Repo privat ist, läuft das über die angemeldete [GitHub-CLI](https://cli.github.com) (`gh auth login`). Die App lädt das neueste Release, tauscht sich selbst aus und startet neu. Ohne `gh` öffnet der Knopf die Release-Seite. Im Terminal geht es auch: `"/Applications/T3 Usage.app/Contents/MacOS/T3Usage" --update`
 
 Gestaltung, Farben und Tempo-Logik sind 1:1 übernommen von [Claude Usage Tracker](https://github.com/hamed-elfayome/Claude-Usage-Tracker) (claudetracker.com) von Hamed Elfayome und Mitwirkenden, MIT-Lizenz. Danke!
 
