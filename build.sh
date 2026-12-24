@@ -2,12 +2,15 @@
 # Baut "T3 Usage.app" nach ~/Applications
 set -e
 cd "$(dirname "$0")"
-APP="$HOME/Applications/T3 Usage.app"
+# OUT_DIR und VERSION lassen sich von außen setzen (z. B. in GitHub Actions)
+OUT_DIR="${OUT_DIR:-$HOME/Applications}"
+VERSION="${VERSION:-1.0.0}"
+APP="$OUT_DIR/T3 Usage.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 swiftc -O -parse-as-library -target arm64-apple-macos14.0 \
   -o "$APP/Contents/MacOS/T3Usage" T3UsageBar.swift
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -16,8 +19,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>local.jjl.t3usage</string>
   <key>CFBundleExecutable</key><string>T3Usage</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
 </dict></plist>

@@ -37,7 +37,25 @@ Das ist kein offizielles Format von T3 Code. Ändert T3 die Cache-Dateien, muss 
 - Anbieter, deren Daten älter als 6 Std sind, werden ausgeblendet (lassen sich einblenden).
 - „Bei Anmeldung starten“ ist über das Zahnrad einstellbar.
 
-## Bauen
+## Installieren
+
+Die fertige App gibt es unter **[Releases](../../releases/latest)**: `T3-Usage-<version>.zip` herunterladen, entpacken, nach `/Programme` oder `~/Applications` ziehen. Beim ersten Start Rechtsklick → *Öffnen* (die App ist nur ad-hoc signiert, nicht notarisiert).
+
+Per CLI:
+
+```sh
+gh release download --repo LauerTeam/myUsage --pattern '*.zip' --clobber
+```
+
+## Neue Version veröffentlichen
+
+```sh
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+GitHub Actions (`.github/workflows/release.yml`) baut die App auf einem macOS-Runner, verpackt sie als ZIP (plus SHA-256) und legt das Release an.
+
+## Selbst bauen
 
 Es reichen die Xcode Command Line Tools (`xcode-select --install`):
 

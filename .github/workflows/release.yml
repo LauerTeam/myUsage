@@ -1,0 +1,46 @@
+name: Release
+
+# Ein Tag wie v1.2.3 baut die App und veröffentlicht sie als GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: App bauen
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          [[ "$GITHUB_REF_TYPE" == "tag" ]] || VERSION="0.0.0-dev"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          OUT_DIR="$RUNNER_TEMP/out" VERSION="$VERSION" ./build.sh
+
+      - name: Als ZIP verpacken
+        run: |
+          cd "$RUNNER_TEMP/out"
+          ditto -c -k --keepParent "T3 Usage.app" "T3-Usage-$VERSION.zip"
+          shasum -a 256 "T3-Usage-$VERSION.zip" | tee "T3-Usage-$VERSION.zip.sha256"
+
+      - name: GitHub Release anlegen
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/out/T3-Usage-$VERSION.zip" \
+            "$RUNNER_TEMP/out/T3-Usage-$VERSION.zip.sha256" \
+            --title "T3 Usage $VERSION" --generate-notes
+
+      - name: Build als Artefakt ablegen (manueller Lauf)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: T3-Usage-${{ env.VERSION }}
+          path: ${{ runner.temp }}/out/T3-Usage-*.zip
